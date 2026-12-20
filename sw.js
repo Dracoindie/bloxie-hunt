@@ -1,6 +1,6 @@
 // Bloxie Hunt service worker: lets the game open and play with no internet.
 // When you change index.html, bump VERSION so phones pick up the new files.
-const VERSION = 'bloxie-v2';
+const VERSION = 'bloxie-v4';
 const SHELL = [
   './',
   'index.html',
@@ -39,9 +39,9 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  // Google Fonts and the game's own files: use the saved copy, refresh it in the background.
+  // Google Fonts, the 3D library and the game's own files: use the saved copy, refresh it in the background.
   const ours = url.origin === location.origin;
-  const fonts = /fonts\.(googleapis|gstatic)\.com$/.test(url.hostname);
+  const fonts = /fonts\.(googleapis|gstatic)\.com$/.test(url.hostname) || url.hostname === 'cdn.jsdelivr.net'; // fonts and the 3D library
   if (!ours && !fonts) return;
   e.respondWith(
     caches.open(VERSION).then(async c => {
