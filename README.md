@@ -75,18 +75,20 @@ The faster Bloxie moves first. Your team heals fully after every battle.
 
 Every boss is **2 levels above the floor's average wild level**.
 
-| Floor | Zone | Types | Wild levels | Boss | Boss level | Phases |
-|---:|---|---|---|---|---:|---:|
-| 1 | Sprout Meadow | Leaf, Splash | 2–4 | Mossaroo (Leaf) | 5 | 1 |
-| 2 | Ember Trail | Blaze, Leaf | 5–7 | Flareox (Blaze) | 8 | 1 |
-| 3 | Storm Quarry | Spark, Stone | 8–10 | Thunderock (Spark/Stone) | 11 | 1 |
-| 4 | Frost Caves | Frost, Splash | 11–13 | Glacimoth (Frost) | 14 | 1 |
-| 5 | Windy Peaks | Wind, Spark | 14–16 | Galehawk (Wind) | 17 | 2 |
-| 6 | Iron Factory | Metal, Blaze | 17–19 | Gearhulk (Metal) | 20 | 2 |
-| 7 | Haunted Library | Shadow, Wind | 20–22 | Inkwraith (Shadow) | 23 | 2 |
-| 8 | Crystal Garden | Glimmer, Leaf | 23–25 | Prismdeer (Glimmer) | 26 | 2 |
-| 9 | Volcano Core | Blaze, Stone, Metal | 26–28 | Magmaw (Blaze/Stone) | 29 | 2 |
-| 10 | Sky Throne | All types | 28–32 | Glimmeron (Glimmer/Shadow) | 32 | 3 |
+Each floor has its **main types** (common) plus rarer **visitors** of other types, and every floor has at least one type that is strong against its boss. Wild levels range from a little below the floor's usual level up to **one level under the boss**, so no wild Bloxie is ever as strong as the boss.
+
+| Floor | Zone | Main types | Visitor types | Wild levels | Boss | Boss level | Phases |
+|---:|---|---|---|---|---|---:|---:|
+| 1 | Sprout Meadow | Leaf, Splash | Blaze, Stone, Wind | 1–4 | Mossaroo (Leaf) | 5 | 1 |
+| 2 | Ember Trail | Blaze, Leaf | Splash, Stone, Spark | 4–7 | Flareox (Blaze) | 8 | 1 |
+| 3 | Storm Quarry | Spark, Stone | Leaf, Metal, Splash | 7–10 | Thunderock (Spark/Stone) | 11 | 1 |
+| 4 | Frost Caves | Frost, Splash | Blaze, Stone, Metal | 10–13 | Glacimoth (Frost) | 14 | 1 |
+| 5 | Windy Peaks | Wind, Spark | Frost, Stone, Leaf | 13–16 | Galehawk (Wind) | 17 | 2 |
+| 6 | Iron Factory | Metal, Blaze | Splash, Stone, Spark | 16–19 | Gearhulk (Metal) | 20 | 2 |
+| 7 | Haunted Library | Shadow, Wind | Glimmer, Spark, Frost, Blaze | 19–22 | Inkwraith (Shadow) | 23 | 2 |
+| 8 | Crystal Garden | Glimmer, Leaf | Shadow, Splash, Wind, Blaze | 22–25 | Prismdeer (Glimmer) | 26 | 2 |
+| 9 | Volcano Core | Blaze, Stone, Metal | Splash, Leaf | 25–28 | Magmaw (Blaze/Stone) | 29 | 2 |
+| 10 | Sky Throne | All 10 types | – | 27–31 | Glimmeron (Glimmer/Shadow) | 32 | 3 |
 
 **Boss rules:** 1.5× HP, a signature move every 3rd turn that is announced one turn early (swap in a Bloxie that resists it), and a power-up at each new phase. Dual-type bosses switch which type they attack with when they change phase.
 

@@ -220,19 +220,23 @@ const root=id=>PREV[id]?root(PREV[id]):id;
 const BOOK_IDS=Object.keys(SP);
 
 const FLOORS=[
- {zone:'Sprout Meadow',types:['Leaf','Splash'],min:2,max:4,spawns:['Mossbun','Mossbun','Splashby'],boss:'Mossaroo',phases:1,th:{g:'#7cc35a',g2:'#74ba53',tall:'#5ea845',tuft:'#3f8a2e',deco:'tree',sky:'#5aa9d6'}},
- {zone:'Ember Trail',types:['Blaze','Leaf'],min:5,max:7,spawns:['Cinderpup','Cinderpup','Mossbun'],boss:'Flareox',phases:1,th:{g:'#c98d4e',g2:'#bf8446',tall:'#a8673a',tuft:'#ff7a3a',deco:'burnt',sky:'#f0a35e'}},
- {zone:'Storm Quarry',types:['Spark','Stone'],min:8,max:10,spawns:['Sparkit','Pebblet'],boss:'Thunderock',phases:1,th:{g:'#8b919c',g2:'#838994',tall:'#6f7581',tuft:'#ffd23f',deco:'boulder',sky:'#59627a'}},
- {zone:'Frost Caves',types:['Frost','Splash'],min:11,max:13,spawns:['Frostling','Frostling','Drizzlefin'],boss:'Glacimoth',phases:1,th:{g:'#cfe9f2',g2:'#c3e0ea',tall:'#a9d3e3',tuft:'#ffffff',deco:'ice',sky:'#5f8fae'}},
- {zone:'Windy Peaks',types:['Wind','Spark'],min:14,max:16,spawns:['Breezlet','Breezlet','Joltbug'],boss:'Galehawk',phases:2,th:{g:'#a9c98f',g2:'#9fbf85',tall:'#8bb071',tuft:'#ffffff',deco:'peak',sky:'#8fc9ef'}},
- {zone:'Iron Factory',types:['Metal','Blaze'],min:17,max:19,spawns:['Boltbot','Boltbot','Smeltkit'],boss:'Gearhulk',phases:2,th:{g:'#7c8089',g2:'#737780',tall:'#5f636b',tuft:'#ffb52e',deco:'factory',sky:'#3f4550'}},
- {zone:'Haunted Library',types:['Shadow','Wind'],min:20,max:22,spawns:['Inkblot','Inkblot','Flitpage'],boss:'Inkwraith',phases:2,th:{g:'#5b4a3a',g2:'#544434',tall:'#463829',tuft:'#a88be0',deco:'library',sky:'#2b2140'}},
- {zone:'Crystal Garden',types:['Glimmer','Leaf'],min:23,max:25,spawns:['Shinebud','Shinebud','Fernwisp'],boss:'Prismdeer',phases:2,th:{g:'#9fd98a',g2:'#95cf80',tall:'#7fbf6e',tuft:'#ff9ad5',deco:'crystal',sky:'#d9a6cf'}},
- {zone:'Volcano Core',types:['Blaze','Stone','Metal'],min:26,max:28,spawns:['Lavaling','Slagbeetle','Pebblet'],boss:'Magmaw',phases:2,th:{g:'#5a3a30',g2:'#52352b',tall:'#3f2822',tuft:'#ff6a2a',deco:'burnt',sky:'#9c3418'}},
- {zone:'Sky Throne',types:['All types'],min:28,max:32,spawns:['Glaciclaw','Drizzlefin','Gustwing','Joltbug','Cogtitan','Smeltkit','Gloomtome','Flitpage','Prismbloom','Fernwisp','Slagtank','Lavaling','Voltfox','Boulderbash'],boss:'Glimmeron',phases:3,th:{g:'#e8f1ff',g2:'#dde8fb',tall:'#c9d8f5',tuft:'#ffd23f',deco:'sky',sky:'#3f7fb8'}},
+ {zone:'Sprout Meadow',types:['Leaf','Splash'],min:2,max:4,spawns:['Mossbun','Mossbun','Splashby'],visitors:['Cinderpup','Pebblet','Breezlet'],boss:'Mossaroo',phases:1,th:{g:'#7cc35a',g2:'#74ba53',tall:'#5ea845',tuft:'#3f8a2e',deco:'tree',sky:'#5aa9d6'}},
+ {zone:'Ember Trail',types:['Blaze','Leaf'],min:5,max:7,spawns:['Cinderpup','Cinderpup','Mossbun'],visitors:['Drizzlefin','Pebblet','Sparkit'],boss:'Flareox',phases:1,th:{g:'#c98d4e',g2:'#bf8446',tall:'#a8673a',tuft:'#ff7a3a',deco:'burnt',sky:'#f0a35e'}},
+ {zone:'Storm Quarry',types:['Spark','Stone'],min:8,max:10,spawns:['Sparkit','Pebblet'],visitors:['Mossbun','Boltbot','Splashby','Joltbug'],boss:'Thunderock',phases:1,th:{g:'#8b919c',g2:'#838994',tall:'#6f7581',tuft:'#ffd23f',deco:'boulder',sky:'#59627a'}},
+ {zone:'Frost Caves',types:['Frost','Splash'],min:11,max:13,spawns:['Frostling','Frostling','Drizzlefin'],visitors:['Cinderpup','Pebblet','Boltbot'],boss:'Glacimoth',phases:1,th:{g:'#cfe9f2',g2:'#c3e0ea',tall:'#a9d3e3',tuft:'#ffffff',deco:'ice',sky:'#5f8fae'}},
+ {zone:'Windy Peaks',types:['Wind','Spark'],min:14,max:16,spawns:['Breezlet','Breezlet','Joltbug'],visitors:['Sparkit','Frostling','Flitpage','Pebblet','Fernwisp'],boss:'Galehawk',phases:2,th:{g:'#a9c98f',g2:'#9fbf85',tall:'#8bb071',tuft:'#ffffff',deco:'peak',sky:'#8fc9ef'}},
+ {zone:'Iron Factory',types:['Metal','Blaze'],min:17,max:19,spawns:['Boltbot','Boltbot','Smeltkit'],visitors:['Cinderpup','Lavaling','Slagbeetle','Drizzlefin','Pebblet','Sparkit'],boss:'Gearhulk',phases:2,th:{g:'#7c8089',g2:'#737780',tall:'#5f636b',tuft:'#ffb52e',deco:'factory',sky:'#3f4550'}},
+ {zone:'Haunted Library',types:['Shadow','Wind'],min:20,max:22,spawns:['Inkblot','Inkblot','Flitpage'],visitors:['Shinebud','Breezlet','Joltbug','Frostling','Smeltkit'],boss:'Inkwraith',phases:2,th:{g:'#5b4a3a',g2:'#544434',tall:'#463829',tuft:'#a88be0',deco:'library',sky:'#2b2140'}},
+ {zone:'Crystal Garden',types:['Glimmer','Leaf'],min:23,max:25,spawns:['Shinebud','Shinebud','Fernwisp'],visitors:['Inkblot','Mossbun','Drizzlefin','Breezlet','Smeltkit'],boss:'Prismdeer',phases:2,th:{g:'#9fd98a',g2:'#95cf80',tall:'#7fbf6e',tuft:'#ff9ad5',deco:'crystal',sky:'#d9a6cf'}},
+ {zone:'Volcano Core',types:['Blaze','Stone','Metal'],min:26,max:28,spawns:['Lavaling','Slagbeetle','Pebblet'],visitors:['Drizzlefin','Mossbun','Smeltkit'],boss:'Magmaw',phases:2,th:{g:'#5a3a30',g2:'#52352b',tall:'#3f2822',tuft:'#ff6a2a',deco:'burnt',sky:'#9c3418'}},
+ {zone:'Sky Throne',types:['All types'],min:28,max:32,spawns:['Glaciclaw','Drizzlefin','Gustwing','Joltbug','Cogtitan','Smeltkit','Gloomtome','Flitpage','Prismbloom','Fernwisp','Slagtank','Lavaling','Voltfox','Boulderbash'],visitors:['Cinderhound','Mossbuck','Tidalby','Shinebud','Inkblot'],boss:'Glimmeron',phases:3,th:{g:'#e8f1ff',g2:'#dde8fb',tall:'#c9d8f5',tuft:'#ffd23f',deco:'sky',sky:'#3f7fb8'}},
 ];
 const avgLvl=f=>Math.round((f.min+f.max)/2);
 const bossLvl=f=>avgLvl(f)+2;
+// Wild levels spread from one below the floor's range up to one below the boss, never reaching it.
+const wildMin=f=>Math.max(1,f.min-1),wildMax=f=>bossLvl(f)-1;
+// Floor types are common (weight 3), visitors of other types rarer (weight 1).
+const spawnTable=f=>[...new Set(f.spawns)].map(sp=>[sp,3]).concat((f.visitors||[]).map(sp=>[sp,1]));
 
 /* ================= FORMULAS ================= */
 const BOSS_HP=1.5; // plan says 3x; balance sims across all 10 floors (with HP_SCALE below) found 1.5x gives "win with a type match, or train 2 levels"
@@ -340,7 +344,10 @@ function makeDeco(fi){const R2=seeded(fi+3),out=[];
  return out}
 
 function spawnWild(){const f=FLOORS[R.fl];let x,y,n=0;do{x=50+Math.random()*380;y=170+Math.random()*380;n++}while(Math.hypot(x-R.x,y-R.y)<150&&n<30);
- let sp=f.spawns[rnd(0,f.spawns.length-1)];const lvl=rnd(f.min,f.max);
+ const here={};for(const w of R.wilds){const r0=root(w.sp);here[r0]=(here[r0]||0)+1}
+ let tbl=spawnTable(f).filter(([sp])=>(here[root(sp)]||0)<2);if(!tbl.length)tbl=spawnTable(f);
+ let roll=Math.random()*tbl.reduce((a,[,w])=>a+w,0),sp=tbl[0][0];for(const [s2,w] of tbl){if((roll-=w)<0){sp=s2;break}}
+ const lvl=rnd(wildMin(f),wildMax(f));
  while(SP[sp].evo&&lvl>=SP[sp].at)sp=SP[sp].evo; // wild Bloxies appear in the form that fits their level
  R.wilds.push({sp,lvl,x,y,tx:x,ty:y,ph:Math.random()*6})}
 
@@ -348,8 +355,8 @@ function hud(){$('where').textContent=R.scene==='lobby'?'Tower lobby':`Floor ${R
 let hintT;function hint(t,ms=2200){const h=$('hint');h.textContent=t;h.classList.remove('hidden');clearTimeout(hintT);hintT=setTimeout(()=>h.classList.add('hidden'),ms)}
 let banT;function banner(html,ms=2600){const b=$('banner');b.innerHTML=html;b.classList.remove('hidden');b.style.opacity=1;clearTimeout(banT);banT=setTimeout(()=>{b.style.opacity=0;setTimeout(()=>b.classList.add('hidden'),500)},ms)}
 
-function enterZone(i){const f=FLOORS[i];R.scene='zone';R.fl=i;R.x=240;R.y=640;R.tx=null;R.wilds=[];R.deco=makeDeco(i);for(let k=0;k<5;k++)spawnWild();R.cool=1.2;hud();
- banner(`<h2>Floor ${i+1} · ${f.zone}</h2><p>${chips(f.types)}</p><p>Wild Lv ${f.min}–${f.max} · Boss ${SP[f.boss].name} Lv ${bossLvl(f)}</p>`)}
+function enterZone(i){const f=FLOORS[i];R.scene='zone';R.fl=i;R.x=240;R.y=640;R.tx=null;R.wilds=[];R.deco=makeDeco(i);for(let k=0;k<6;k++)spawnWild();R.cool=1.2;hud();
+ banner(`<h2>Floor ${i+1} · ${f.zone}</h2><p>${chips(f.types)}${(v=>v.length?` <small>+ visitors: ${chips(v)}</small>`:'')([...new Set((f.visitors||[]).map(v=>SP[v].t[0]))].filter(t=>!f.types.includes(t)&&f.types[0]!=='All types'))}</p><p>Wild Lv ${wildMin(f)}–${wildMax(f)} · Boss ${SP[f.boss].name} Lv ${bossLvl(f)}</p>`)}
 function toLobby(){R.scene='lobby';R.fl=-1;R.x=240;R.y=610;R.tx=null;R.cool=.6;hud()}
 
 cv.addEventListener('pointerdown',e=>{if(R.mode!=='world')return;setTarget(e);cv.setPointerCapture(e.pointerId)});
@@ -398,7 +405,7 @@ function drawLobby(){
    if(p.i===9)drawBloxie(ctx,'Glimmeron',p.x-20,p.y-36,40)}
   else{rr(p.x-10,p.y-18,20,17,4,'#8a8fa3');ctx.strokeStyle='#8a8fa3';ctx.lineWidth=4;ctx.beginPath();ctx.arc(p.x,p.y-18,7,Math.PI,0);ctx.stroke()}
   txt(`Floor ${p.i+1}`,p.x,p.y+56,17,open?'#ffd23f':'#9aa0b5');
-  txt(S.cleared[p.i]?'Cleared':`Lv ${f.min}–${f.max}`,p.x,p.y+76,12,S.cleared[p.i]?'#4fd26b':'#b8bfd2','center','Nunito')}
+  txt(S.cleared[p.i]?'Cleared':`Lv ${wildMin(f)}–${wildMax(f)}`,p.x,p.y+76,12,S.cleared[p.i]?'#4fd26b':'#b8bfd2','center','Nunito')}
  txt('Sky Throne at the top: the final boss',240,530,14,'#cfd6e6','center','Nunito');
  txt('Tap anywhere to walk · walk into a portal',240,690,14,'#cfd6e6','center','Nunito');
 }
