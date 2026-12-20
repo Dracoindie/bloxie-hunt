@@ -1,6 +1,6 @@
 // Bloxie Hunt service worker: lets the game open and play with no internet.
 // When you change index.html, bump VERSION so phones pick up the new files.
-const VERSION = 'bloxie-v5';
+const VERSION = 'bloxie-v6';
 const SHELL = [
   './',
   'index.html',

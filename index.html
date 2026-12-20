@@ -784,11 +784,11 @@ const STYLE3={
 };
 let G3=null;
 async function init3D(){if(/[?&]2d\b/.test(location.search)||S?.gfx2d)return;
- try{const THREE=await import('three');const {mergeGeometries}=await import('three/addons/utils/BufferGeometryUtils.js');
-  G3=make3D(THREE,mergeGeometries);$('cv').classList.add('hidden');$('cv3').classList.remove('hidden')}
+ try{const THREE=await import('three');const {mergeGeometries}=await import('three/addons/utils/BufferGeometryUtils.js');const {RoundedBoxGeometry}=await import('three/addons/geometries/RoundedBoxGeometry.js');
+  G3=make3D(THREE,mergeGeometries,RoundedBoxGeometry);$('cv').classList.add('hidden');$('cv3').classList.remove('hidden')}
  catch(e){console.warn('3D graphics unavailable, using 2D',e);G3=null;$('cv').classList.remove('hidden');$('cv3').classList.add('hidden')}}
 
-function make3D(THREE,mergeGeometries){
+function make3D(THREE,mergeGeometries,RoundedBoxGeometry){
  const cv3=$('cv3'),stage=$('stage'),tagBox=$('tags3'),wipeEl=$('wipe3'),flashEl=$('flash3'),titleEl=$('ltitle');
  const renderer=new THREE.WebGLRenderer({canvas:cv3,antialias:true,powerPreference:'high-performance'});
  let pr=Math.min(devicePixelRatio||1,STYLE3.maxPixelRatio);renderer.setPixelRatio(pr);
@@ -824,21 +824,97 @@ function make3D(THREE,mergeGeometries){
  function domEl(cls,html=''){const e=document.createElement('div');e.className=cls;e.innerHTML=html;tagBox.appendChild(e);return e}
  const place=(el,p,ax='-50%',ay='-100%')=>{el.style.opacity=p.on?(el._a??1):0;el.style.transform=`translate(${p.x}px,${p.y}px) translate(${ax},${ay})`};
 
- /* ---------- Bloxies built from their 2D block designs ---------- */
- const geoCache={};
- function bloxieGeo(id){if(geoCache[id])return geoCache[id];
-  const rects=[],fake={fillStyle:'',fillRect(x,y,w,h){rects.push({x,y,w,h,c:this.fillStyle})}};
-  drawBloxie(fake,id,0,0,18);
-  const s=SP[id],big=s.stage>1||s.boss,bx=big?2:3,bw=big?12:10,T=(big?5:6)+3,bh=big?9:8,D=bw*.74,v=1/18,geos=[];let seen=false,dec=0;
-  for(const r of rects){if(!r.c||r.c.startsWith('rgba'))continue;
-   if(r.c==='#10202a'&&Math.abs(r.w-(bw+1))<.01&&Math.abs(r.h-(bh+1))<.01)continue;
-   let d,z=0;
-   if(!seen&&Math.abs(r.x-bx)<.01&&Math.abs(r.y-T)<.01&&Math.abs(r.w-bw)<.01&&Math.abs(r.h-bh)<.01){seen=true;d=D}
-   else if(seen&&r.x>=bx-.01&&r.x+r.w<=bx+bw+.01&&r.y>=T-.01&&r.y+r.h<=T+bh+.01){d=.16;z=D/2+.08+(dec++)*.03}
-   else if(r.y>=T+bh-.01)d=D*.55;else d=clamp(Math.min(r.w,r.h)*1.5,1.2,D*.62);
-   geos.push(box(r.w*v,r.h*v,d*v,(r.x+r.w/2-9)*v,(18-(r.y+r.h/2))*v,z*v,r.c))}
-  return geoCache[id]=mergeGeometries(geos)}
- function bloxieMesh(id,h){const g=new THREE.Group(),m=new THREE.Mesh(bloxieGeo(id),VC);m.scale.setScalar(h);m.castShadow=true;m.receiveShadow=true;g.add(m);return g}
+ /* ---------- Bloxie models: the 2D design's features become separate 3D parts that move ----------
+    body (rounded), eyes (blink), ears/horns/antennae (wiggle), arms/wings/fists (flap), feet (tuck when hopping),
+    top pieces like flames, crowns and sprouts (sway or flicker), tails (wag), ghost wisps (ripple). */
+ const keepGeo=new Set(),rigCache={};
+ function rigParts(id){if(rigCache[id])return rigCache[id];
+  const s=SP[id],[c,d,b,feats]=s.look,big=s.stage>1||s.boss,F=new Set(feats);
+  const bx=big?2:3,bw=big?12:10,T=big?5:6,bh=big?9:8,D=bw*.74,v=1/18,Xg=gx=>(gx-9)*v,Yg=gy=>(15-gy)*v,FZ=D/2;
+  const parts={};
+  const P=(name,gx,gy,gz=0)=>parts[name]||(parts[name]={geos:[],px:Xg(gx),py:Yg(gy),pz:gz*v});
+  const prep=g=>{g=g.index?g.toNonIndexed():g;return g};
+  const add=(name,gx,gy,gw,gh,k,dep,zc=0)=>{const p=parts[name];p.geos.push(paint(prep(new THREE.BoxGeometry(gw*v,gh*v,dep*v)).translate(Xg(gx+gw/2)-p.px,Yg(gy+gh/2)-p.py,zc*v-p.pz),k))};
+  const pair=(nm,fn)=>{fn(nm+'L',1);fn(nm+'R',-1)};
+  // body
+  P('body',9,T+bh);
+  parts.body.geos.push(paint(prep(new RoundedBoxGeometry(bw*v,bh*v,D*v,2,1.4*v)).translate(0,Yg(T+bh/2)-parts.body.py,0),c));
+  add('body',bx+2,T+5,bw-4,2.5,b,.3,FZ+.02);
+  add('body',7,T+4.4,2,.8,d,.3,FZ+.06);
+  if(F.has('crust'))add('body',bx-.1,T-.1,bw+.2,1.7,d,D+.2);
+  if(F.has('brick')){add('body',bx,T+3,bw,.5,d,.3,FZ+.05);add('body',bx+4,T+.5,.5,2.5,d,.3,FZ+.05)}
+  if(F.has('rock')){add('body',bx+bw-3,T+3,1,2,d,.4,FZ+.08)}
+  if(F.has('beak'))add('body',7,T+3.8,2,1.6,'#ffb52e',1.8,FZ+.8);
+  if(F.has('tome')){add('body',bx+2,T+4.6,bw-4,3,'#f1ead8',1.4,FZ+.8);add('body',7.8,T+4.6,.5,3,'#8a5a2b',1.5,FZ+.85)}
+  // eyes: their own part so they can blink
+  P('eyes',9,T+3,FZ);const ex=5,ex2=big?10:9;
+  add('eyes',ex,T+2,2,2,'#ffffff',.5,FZ+.15);add('eyes',ex2,T+2,2,2,'#ffffff',.5,FZ+.15);
+  add('eyes',ex+1,T+3,1,1,'#10202a',.4,FZ+.35);add('eyes',ex2+1,T+3,1,1,'#10202a',.4,FZ+.35);
+  add('eyes',ex+.3,T+2.2,.6,.6,'#ffffff',.3,FZ+.5);add('eyes',ex2+.3,T+2.2,.6,.6,'#ffffff',.3,FZ+.5);
+  if(F.has('visor')){add('body',bx+1,T+1.6,bw-2,2.8,'#5ec8ff',.5,FZ+.7);add('body',bx+2,T+2,2,.8,'#e8fbff',.3,FZ+1)}
+  // feet, or a ghostly wisp
+  if(F.has('wisp')){P('wisp',9,T+bh);add('wisp',bx+1,T+bh,bw-2,1,c,D*.8);add('wisp',bx+3,T+bh+1,bw-6,1,c,D*.55);add('wisp',bx+5,T+bh+2,bw-10,.8,c,D*.3)}
+  else{P('footL',bx+2,T+bh,D*.1);add('footL',bx+1,T+bh,2,1,d,D*.5,D*.12);P('footR',bx+bw-2,T+bh,D*.1);add('footR',bx+bw-3,T+bh,2,1,d,D*.5,D*.12)}
+  // behind the body
+  if(F.has('mane')){P('mane',9,T+1,-D*.3);add('mane',1,T-1,14,4,'#ff7a3a',D*.7,-D*.22)}
+  // sides: wings, gears, fists, water puffs
+  if(F.has('wings')){P('armL',bx,T+3,-D*.15);add('armL',bx-3,T+1,3,5,b,.8,-D*.15);add('armL',bx-4,T,1,3,b,.8,-D*.15);
+   P('armR',bx+bw,T+3,-D*.15);add('armR',bx+bw,T+1,3,5,b,.8,-D*.15);add('armR',bx+bw+3,T,1,3,b,.8,-D*.15)}
+  if(F.has('gear')){const k='#c3c8d0';P('armL',bx,T+4);add('armL',bx-2,T+2,2,4,k,4);add('armL',bx-2.5,T+3.5,1,1,'#555b66',4.4);P('armR',bx+bw,T+4);add('armR',bx+bw,T+2,2,4,k,4);add('armR',bx+bw+1.5,T+3.5,1,1,'#555b66',4.4)}
+  if(F.has('fists')){P('armL',bx,T+3.5);add('armL',0,T+3,2,3,d,3,1);P('armR',bx+bw,T+3.5);add('armR',14,T+3,2,3,d,3,1)}
+  if(F.has('wave')){P('armL',bx,T+2);add('armL',1,T+1,2,2,'#bfe3ff',2.4);P('armR',bx+bw,T+2);add('armR',13,T+1,2,2,'#bfe3ff',2.4)}
+  // tail-like flicker at the side
+  if(F.has('ember')){P('tail',bx+bw,T+5,-D*.2);add('tail',bx+bw,T+5,1,1,c,1,-D*.2);add('tail',bx+bw+.5,T+3,2,2,'#ff7a3a',1.4,-D*.2);add('tail',bx+bw+1,T+2,1,1,'#ffd23f',1,-D*.2)}
+  if(F.has('bolt')){const k=c==='#ffd23f'||c==='#ffc21f'?'#ff9f1c':'#ffd23f';P('tail',bx+bw,T+5,-D*.2);add('tail',bx+bw,T+5,2,1,k,1,-D*.2);add('tail',bx+bw+1,T+3,1,2,k,1,-D*.2);add('tail',bx+bw,T+2,2,1,k,1,-D*.2)}
+  // ears, horns, antennae: a left and a right part each
+  if(F.has('bunears')){P('earL',bx+2,T);add('earL',bx+1,T-5,2,5,c,1.4);add('earL',bx+1.5,T-4,1,3,'#ffb3c7',.3,.75);P('earR',bx+bw-2,T);add('earR',bx+bw-3,T-5,2,5,c,1.4);add('earR',bx+bw-2.5,T-4,1,3,'#ffb3c7',.3,.75)}
+  if(F.has('foxears')){P('earL',bx+1.5,T);add('earL',bx,T-3,3,3,c,1.6);add('earL',bx+1,T-2,1,2,b,.3,.85);P('earR',bx+bw-1.5,T);add('earR',bx+bw-3,T-3,3,3,c,1.6);add('earR',bx+bw-2,T-2,1,2,b,.3,.85)}
+  if(F.has('pupears')){P('earL',bx,T);add('earL',bx-1,T,2,4,d,2.4);P('earR',bx+bw,T);add('earR',bx+bw-1,T,2,4,d,2.4)}
+  if(F.has('antenna')){P('earL',5.5,T);add('earL',5,T-4,1,4,d,1);add('earL',4,T-5,2,1.4,'#ffd23f',1.6);P('earR',10.5,T);add('earR',10,T-4,1,4,d,1);add('earR',10,T-5,2,1.4,'#ffd23f',1.6)}
+  if(F.has('antlers')){const k='#8b5a2b';P('earL',4.5,T);add('earL',4,T-4,1,4,k,1);add('earL',3,T-4,1,1,k,1);add('earL',5,T-3,1,1,k,1);P('earR',11.5,T);add('earR',11,T-4,1,4,k,1);add('earR',12,T-4,1,1,k,1);add('earR',10,T-3,1,1,k,1)}
+  if(F.has('horns')){const k='#f1ead8';P('earL',bx,T);add('earL',bx-1,T-3,2,3,k,1.6);add('earL',bx-2,T-4,1,1,k,1.2);P('earR',bx+bw,T);add('earR',bx+bw-1,T-3,2,3,k,1.6);add('earR',bx+bw+1,T-4,1,1,k,1.2)}
+  // things on top of the head
+  const top=()=>P('top',9,T);
+  if(F.has('icecap')){top();const k='#e6fbff';add('top',bx-.1,T-1,bw+.2,1.2,k,D+.2);add('top',5,T-3,1,2,k,1);add('top',7.5,T-4,1.5,3,k,1.5);add('top',10.5,T-3,1,2,k,1)}
+  if(F.has('gem')){top();add('top',7,T-4,2,4,'#ffe3f6',2);add('top',6,T-3,4,2,'#ff9ad5',2.2);add('top',7.4,T-3.6,.8,.8,'#ffffff',2.4)}
+  if(F.has('sprout')){top();add('top',7,T-3,1.5,3,'#3d8b2f',1.2);add('top',5,T-4,3,1.6,'#6fd05a',2);add('top',8,T-5,3,1.6,'#6fd05a',2)}
+  if(F.has('bush')){top();add('top',3,T-3,10,3,'#4fae3f',D*.9);add('top',5,T-5,6,2,'#6fd05a',D*.6);add('top',7,T-6,2,1,'#9be07f',D*.3)}
+  if(F.has('fin')){top();add('top',7,T-3,2,3,d,3);add('top',8,T-4,2,1,d,2.4,-.6)}
+  if(F.has('flame')){top();add('top',6,T-3,4,3,'#ff9a2e',3.4);add('top',7,T-5,2,2,'#ffd23f',2)}
+  if(F.has('bigflame')){top();add('top',4,T-4,8,4,'#ff9a2e',5.5);add('top',6,T-6,4,2,'#ffd23f',3.4);add('top',7,T-7,2,1,'#fff3b8',1.6)}
+  if(F.has('spikes')){top();add('top',5,T-1,1,1,d,1.5);add('top',7,T-2,2,2,d,2);add('top',10,T-1,1,1,d,1.5)}
+  if(F.has('rock')){top();add('top',bx+1,T-1,3,1,d,3);add('top',bx+bw-5,T-2,3,2,d,3.4)}
+  if(F.has('leafcrown')){top();add('top',5,T-1,6,1.5,'#9be07f',D*.8)}
+  if(F.has('crown')){top();const k='#ffd23f';add('top',5,T-8,6,2,k,2.4);add('top',5,T-9,1,1,k,1);add('top',7.5,T-9,1,1,k,1);add('top',10,T-9,1,1,k,1);add('top',7.5,T-7.5,1,1,'#ff5a8a',2.6)}
+  const out={};for(const [nm,p] of Object.entries(parts)){if(!p.geos.length)continue;const g=mergeGeometries(p.geos);keepGeo.add(g);out[nm]={g,px:p.px,py:p.py,pz:p.pz}}
+  out._flags={wings:F.has('wings'),gear:F.has('gear'),flame:F.has('flame')||F.has('bigflame'),floppy:F.has('pupears')||F.has('bunears'),wisp:F.has('wisp')};
+  return rigCache[id]=out}
+ function makeRig(id){const src=rigParts(id),root=new THREE.Group(),p={},meshes=[];
+  for(const [nm,o] of Object.entries(src)){if(nm[0]==='_')continue;const piv=new THREE.Group();piv.position.set(o.px,o.py,o.pz);
+   const m=new THREE.Mesh(o.g,VC);m.castShadow=true;m.receiveShadow=true;piv.add(m);root.add(piv);p[nm]=piv;meshes.push(m)}
+  const fl=src._flags,ph=Math.random()*6;let t=ph,blink=2+Math.random()*3,air=0,flashOn=false;
+  const rig={root,p,flags:fl,
+   flash(on){if(on===flashOn)return;flashOn=on;for(const m of meshes)m.material=on?flashMat:VC},
+   // o.air: 0 on the ground … 1 mid-hop; o.mood: '', 'attack', 'hurt', 'happy', 'roar'
+   update(dt,o={}){t+=dt;air+=((o.air||0)-air)*Math.min(1,dt*14);const md=o.mood||'';
+    blink-=dt;let eye=1;if(blink<0){eye=.12;if(blink<-.12)blink=2.2+Math.random()*3.5}
+    if(md==='hurt')eye=.15;else if(md==='attack')eye=.55;else if(md==='roar')eye=1.25;
+    if(p.eyes){p.eyes.scale.y+=(eye-p.eyes.scale.y)*Math.min(1,dt*30)}
+    const lift=md==='happy'||md==='roar'?1:0;
+    for(const [k,sd] of [['L',1],['R',-1]]){
+     const ear=p['ear'+k];if(ear){ear.rotation.z=sd*(Math.sin(t*3+(sd>0?0:1.3))*.07+air*.28+(md==='hurt'?.35:0));ear.rotation.x=fl.floppy?-air*.5-(md==='hurt'?.4:0):-air*.15}
+     const arm=p['arm'+k];if(arm){
+      if(fl.wings){const fr=air>.05||lift?16:4,amp=air>.05||lift?.75:.14;arm.rotation.z=sd*(Math.sin(t*fr)*amp+.1);arm.rotation.y=sd*-.25}
+      else if(fl.gear){arm.rotation.x=t*(md==='attack'?14:2.4)*sd}
+      else{arm.rotation.z=sd*(Math.sin(t*2.6)*.06+air*.6+lift*.9);arm.rotation.x=md==='attack'?-.9:0}}
+     const ft=p['foot'+k];if(ft){ft.rotation.x=air*.7*sd*-1;ft.position.y=src['foot'+k].py+air*.02}}
+    if(p.top){p.top.rotation.z=Math.sin(t*1.7)*.05;if(fl.flame){const f=1+Math.sin(t*13)*.07+Math.sin(t*7.3)*.05;p.top.scale.set(1/Math.sqrt(f),f,1/Math.sqrt(f))}}
+    if(p.tail){p.tail.rotation.y=Math.sin(t*(md==='happy'?14:6))*.45;p.tail.rotation.z=Math.sin(t*4.3)*.1}
+    if(p.wisp){p.wisp.rotation.z=Math.sin(t*4)*.14;p.wisp.position.x=Math.sin(t*2.2)*.02}
+    if(p.mane){const k2=1+Math.sin(t*2.2)*.04+lift*.12;p.mane.scale.set(k2,k2,1)}
+    if(p.body){const br=Math.sin(t*2.4)*.015;p.body.scale.set(1-br*.5,1+br,1-br*.5)}}};
+  return rig}
+ function bloxieMesh(id,h){const g=new THREE.Group(),rig=makeRig(id);rig.root.scale.setScalar(h);g.add(rig.root);g.userData.rig=rig;return g}
  function makePlayer(){const v=STYLE3.playerH/25,g=new THREE.Group(),body=new THREE.Group();g.add(body);
   const part=(geos,px,py)=>{const p=new THREE.Group();p.position.set(px*v,py*v,0);p.add(meshOf(geos));return p};
   const leg=x=>part([box(3*v,6*v,3*v,0,-3*v,0,'#2b3a67'),box(3.4*v,1.3*v,3.8*v,0,-5.6*v,.3*v,'#1c2540')],x,6);
@@ -922,7 +998,7 @@ function make3D(THREE,mergeGeometries){
  /* ---------- scene state ---------- */
  let scene=null,built=null,SC={},lowShadow=false;
  const camT=new THREE.Vector3(0,0,30);let shake=0;
- function dispose(){if(!scene)return;scene.traverse(o=>{if(o.geometry&&!Object.values(geoCache).includes(o.geometry))o.geometry.dispose();if(o.material)[].concat(o.material).forEach(m=>{if(m!==VC)m.dispose()})});
+ function dispose(){if(!scene)return;scene.traverse(o=>{if(o.geometry&&!keepGeo.has(o.geometry))o.geometry.dispose();if(o.material)[].concat(o.material).forEach(m=>{if(m!==VC)m.dispose()})});
   (SC.texs||[]).forEach(t=>t.dispose());tagBox.innerHTML='';SC={};scene=null}
  function lights(skyHex,fogHex,hemiSky,hemiGround,hemiI,sunHex,sunI,off){
   scene=new THREE.Scene();scene.background=C(skyHex);scene.fog=new THREE.Fog(C(fogHex),40,95);
@@ -1064,14 +1140,14 @@ function make3D(THREE,mergeGeometries){
    o.ry+=angTo(o.ry,w.yaw??0)*Math.min(1,dt*10);
    let sx=1,sy=1,bob=0;
    if(w.hop){const s=Math.sin(Math.PI*w.hop.t);sx=1-s*.08;sy=1+s*.12}else if(w.land<.16){const q=(1-w.land/.16)*STYLE.hop.squash;sx=1+q;sy=1-q}else{const b=Math.sin(t*3.2+w.ph);bob=Math.max(0,b)*.12;sx=1+b*.025;sy=1-b*.025}
-   o.g.position.set(X(w.x),lift+w.z*U+bob,Zf(w.y));o.g.rotation.y=o.ry;o.g.scale.set(sx,sy,sx);
+   o.g.position.set(X(w.x),lift+w.z*U+bob,Zf(w.y));o.g.userData.rig.update(dt,{air:w.hop?Math.sin(Math.PI*w.hop.t):0});o.g.rotation.y=o.ry;o.g.scale.set(sx,sy,sx);
    o.b.position.set(X(w.x),lift+.03,Zf(w.y));const bs=1-w.z/40;o.b.scale.set(STYLE3.bloxieH*.8*bs,STYLE3.bloxieH*.6*bs,1);
    let al=clamp((STYLE3.tagRange-d)/STYLE3.tagFade,0,1);const p=toScreen(X(w.x),lift+w.z*U+STYLE3.bloxieH*1.08,Zf(w.y));if(!p.on||R.mode==='battle')al=0;
    const tw=o.tag.offsetWidth||48,hh=18;let x=p.x-tw/2,y=p.y-hh;const hit=()=>placed.some(q=>x<q.x+q.w&&x+tw>q.x&&y<q.y+q.h&&y+hh>q.y);
    if(hit()){y-=hh+3;if(hit())al*=.3}placed.push({x,y,w:tw,h:hh});o.tag.style.opacity=al;o.tag.style.transform=`translate(${x}px,${y}px)`}
   // boss: heavy idle, roar, ring, shockwave
   const hb=Math.sin(t*1.5);let rs=1;if(R.cut){rs=1+Math.sin(clamp((R.cut.t-STYLE.boss.roarAt)/STYLE.boss.roarLen,0,1)*Math.PI)*.24}
-  SC.boss.scale.set((1+hb*.035)*rs,(1-hb*.05)*rs,(1+hb*.035)*rs);SC.boss.rotation.y=Math.sin(t*.4)*.25;
+  SC.boss.scale.set((1+hb*.035)*rs,(1-hb*.05)*rs,(1+hb*.035)*rs);SC.boss.rotation.y=Math.sin(t*.4)*.25;SC.boss.userData.rig.update(dt,{mood:R.cut&&R.cut.t>STYLE.boss.roarAt&&R.cut.t<STYLE.boss.roarAt+STYLE.boss.roarLen?'roar':''});
   const pulse=Math.sin(t*2.4);SC.ring.scale.setScalar(1+pulse*.08);SC.ring.material.opacity=.45+.3*pulse;SC.ring.material.color.set(done?'#4fd26b':SC.bossCol);SC.bossGlow.material.opacity=.22+.1*pulse;
   if(R.cut&&R.cut.wave!=null){R.cut.wave+=dt;const p=R.cut.wave/.8;SC.wave.scale.setScalar(2+p*16);SC.wave.material.opacity=Math.max(0,1-p)}else SC.wave.material.opacity=0;
   const ready=done||best>=bossLvl(f)-2,gc=done?'#4fd26b':ready?'#ffd23f':'#ff8a3d';
@@ -1090,7 +1166,7 @@ function make3D(THREE,mergeGeometries){
   for(const s of SC.steam){s.t+=dt;if(s.t<0){s.s.material.opacity=0;continue}const p=s.t/1.1;s.s.material.opacity=p<1?.55*(1-p):0;const q=.5+p*1.4;s.s.scale.set(q,q,1);s.s.position.y+=dt*(1.8+p)}
   stepWeather(SC.weather,dt)}
  function renderLobby(dt){const t=R.t;
-  for(const o of SC.portals){o.ring.forEach((r,k)=>{const ph=(t*.8+k/2)%1;r.scale.set(1+ph*.15,1+ph*.1,1);r.material.opacity=.55*(1-ph)});if(o.statue){o.statue.rotation.y=t*.8;o.statue.position.y=5.6+Math.sin(t*2)*.15}
+  for(const o of SC.portals){o.ring.forEach((r,k)=>{const ph=(t*.8+k/2)%1;r.scale.set(1+ph*.15,1+ph*.1,1);r.material.opacity=.55*(1-ph)});if(o.statue){o.statue.userData.rig.update(dt,{mood:'happy'});o.statue.rotation.y=t*.8;o.statue.position.y=5.6+Math.sin(t*2)*.15}
    place(o.lbl,toScreen(...o.lp),'-50%','0')}}
 
  const ray=new THREE.Raycaster(),ndc=new THREE.Vector2(),gp=new THREE.Plane(new THREE.Vector3(0,1,0),0),hp=new THREE.Vector3();
@@ -1158,11 +1234,12 @@ function make3D(THREE,mergeGeometries){
  function bBeam(X,ms){BT.beam.position.set(X.pos.x,X.h*.6,X.pos.z);
   return tw(ms,p=>{BT.beam.material.opacity=Math.sin(p*Math.PI)*.9;BT.beam.scale.set(X.h*.9*(1-p*.5),X.h*2.4,1);X.scl=p<.35?0:easeBack((p-.35)/.65)})}
  function bEnd(silent){if(!BT)return;
-  BT.scene.traverse(o=>{if(o.geometry&&!Object.values(geoCache).includes(o.geometry))o.geometry.dispose();if(o.material)[].concat(o.material).forEach(m=>{if(m!==VC&&m!==flashMat)m.dispose()})});
+  BT.scene.traverse(o=>{if(o.geometry&&!keepGeo.has(o.geometry))o.geometry.dispose();if(o.material)[].concat(o.material).forEach(m=>{if(m!==VC&&m!==flashMat)m.dispose()})});
   BT.texs.forEach(t=>t.dispose());tws.length=0;BT=null;
   $('battle').classList.remove('b3');stage.insertBefore(cv3,tagBox);resize()}
 
  async function bAttack(side,m){if(!BT)return;const A=BT[side],T=BT[side==='f'?'p':'f'],dir=T.pos.clone().sub(A.pos);dir.y=0;
+  A.mood='attack';setTimeout(()=>{if(A.mood==='attack')A.mood=''},m.type?(m.p>16?1100:750):600);
   if(!m.type){// a body slam: lean back, dash, bump
    await tw(140,p=>{A.off.copy(dir).multiplyScalar(-.05*p);A.sq=.14*p});
    await tw(150,p=>{A.off.copy(dir).multiplyScalar(-.05+.47*p*p);A.off.y=Math.sin(p*Math.PI)*A.h*.25;A.sq=-.12});
@@ -1181,13 +1258,13 @@ function make3D(THREE,mergeGeometries){
  function bHurt(side,tm,m){if(!BT)return;const T=BT[side],A=BT[side==='f'?'p':'f'],dir=T.pos.clone().sub(A.pos).setY(0).normalize(),col=m.type?TCOL[m.type]:'#ffffff',c=mid(T);
   burst(c,col,tm>1?20:12,tm>1?4.5:3.2,.55*T.h/2.4);if(tm>1)burst(c,'#ffd23f',8,3.5,.4);
   if(m.p>16||tm>1)wave(T.pos,col,T.h*1.6);
-  BT.shake=Math.max(BT.shake,tm>1?.38:m.p>16?.3:.16);
+  BT.shake=Math.max(BT.shake,tm>1?.38:m.p>16?.3:.16);T.mood='hurt';setTimeout(()=>{if(T.mood==='hurt')T.mood=''},650);
   return tw(360,p=>{T.flash=(p<.18||(p>.36&&p<.54))?1:0;T.off.copy(dir).multiplyScalar(Math.sin(p*Math.PI)*.5*(tm>1?1.6:1));T.sq=-Math.sin(p*Math.PI)*.12})}
- async function bFaint(side){if(!BT)return;const X=BT[side];
+ async function bFaint(side){if(!BT)return;const X=BT[side],O=BT[side==='f'?'p':'f'];X.mood='hurt';O.mood='happy';setTimeout(()=>{if(O.mood==='happy')O.mood=''},1600);
   await tw(520,p=>{X.spin=p*p*5;X.scl=1-p*.85;X.sink=p*X.h*.3;X.sq=p*.3});
   burst(X.pos.clone().setY(.4),'#d8dde6',14,2,.7,.8);X.g.visible=false}
- async function bSwap(sp){if(!BT)return;const X=BT.p;setSideMesh(X,sp);Object.assign(X,{spin:0,sink:0,sq:0,flash:0});X.off.set(0,0,0);X.g.visible=true;await bBeam(X,440)}
- async function bPower(){if(!BT)return;const F=BT.f,col=TCOL[SP[B.foe.m.sp].t[(B.phase-1)%SP[B.foe.m.sp].t.length]];
+ async function bSwap(sp){if(!BT)return;const X=BT.p;setSideMesh(X,sp);Object.assign(X,{spin:0,sink:0,sq:0,flash:0,mood:''});X.off.set(0,0,0);X.g.visible=true;await bBeam(X,440)}
+ async function bPower(){if(!BT)return;const F=BT.f;F.mood='roar';setTimeout(()=>{if(F.mood==='roar')F.mood=''},900);const col=TCOL[SP[B.foe.m.sp].t[(B.phase-1)%SP[B.foe.m.sp].t.length]];
   BT.glow.material.color.set(col);
   await tw(760,p=>{F.scl=1+.2*Math.sin(p*Math.PI);BT.glow.position.copy(mid(F));const s=F.h*(1+p*2);BT.glow.scale.set(s,s,1);BT.glow.material.opacity=Math.sin(p*Math.PI)*.85;
    if(p>.45&&!F._pw){F._pw=1;wave(F.pos,col,F.h*2.4);BT.shake=.45;burst(mid(F),col,20,4.5,.6)}});
@@ -1204,7 +1281,7 @@ function make3D(THREE,mergeGeometries){
   F.g.visible=false;F.flash=0;F.off.y=0;
   const y0=b.y,y1=s/2;await tw(380,p=>{const bo=Math.abs(Math.sin(p*Math.PI*1.6))*(1-p)*.8;cube.position.y=y1+(y0-y1)*(p<.5?1-p*2:0)+bo*(p<.5?0:1)});cube.position.y=y1;
   for(let i=0;i<(ok?3:2);i++){await tw(400,p=>{cube.rotation.z=Math.sin(p*Math.PI*2)*.5;cube.position.x=b.x-Math.sin(p*Math.PI*2)*s*.25});await sleep(RM?20:180)}
-  if(ok){core.material.color.set('#4fd26b');btn.material.color.set('#ffd23f');buzz([30,50,30]);burst(cube.position.clone().setY(s),'#ffd23f',18,3.6,.6,.9);
+  if(ok){P.mood='happy';core.material.color.set('#4fd26b');btn.material.color.set('#ffd23f');buzz([30,50,30]);burst(cube.position.clone().setY(s),'#ffd23f',18,3.6,.6,.9);
    await tw(420,p=>{cube.scale.setScalar(1+Math.sin(p*Math.PI)*.25)})}
   else{burst(cube.position,'#ffffff',18,4,.7);BT.scene.remove(cube);BT.cube=null;F.g.visible=true;await tw(320,p=>{F.scl=easeBack(p);F.sq=.15*(1-p)})}}
 
@@ -1222,7 +1299,7 @@ function make3D(THREE,mergeGeometries){
    const sy=1-X.sq+bob*.025*idle,sx=1+X.sq*.6-bob*.015*idle;
    X.g.position.set(X.pos.x+X.off.x,X.off.y+Math.max(0,bob)*h*.03*idle-X.sink+h*.06,X.pos.z+X.off.z);
    X.g.scale.set(h*X.scl*sx,h*X.scl*sy,h*X.scl*sx);X.g.rotation.y=X.yaw+X.spin;
-   X.inner.children[0].material=X.flash?flashMat:VC;
+   X.inner.userData.rig.flash(!!X.flash);X.inner.userData.rig.update(dt,{air:clamp(X.off.y/(h*.3),0,1),mood:X.mood||''});
    X.pad.position.set(X.pos.x,h*.06-.11,X.pos.z);X.pad.scale.set(h*.62,1,h*.5);
    X.blob.position.set(X.pos.x+X.off.x,h*.06+.02,X.pos.z+X.off.z);const bsz=X.g.visible?Math.max(.2,1-X.off.y/(h*1.5))*X.scl:0;X.blob.scale.set(h*.8*bsz,h*.55*bsz,1)}
   if(BT.aura){const F=BT.f,pu=Math.sin(t*2.4);BT.aura.position.set(F.pos.x,F.h*.55,F.pos.z-.3);BT.aura.scale.setScalar(F.h*(2+pu*.1));BT.aura.material.opacity=F.g.visible?.28+.1*pu:0;
@@ -1235,7 +1312,7 @@ function make3D(THREE,mergeGeometries){
   BT.shake*=Math.exp(-6*dt);const sh=BT.shake,sw2=Math.sin(t*.35)*.25;
   bcam.position.set(BCAM.x+sw2+(Math.random()-.5)*sh,BCAM.y+(Math.random()-.5)*sh,BCAM.z);bcam.lookAt(BLOOK.x+sw2*.3,BLOOK.y,BLOOK.z);
   renderer.render(BT.scene,bcam)}
- return{render,toScreen,dispose,groundAt,bStart,bEnd,bAttack,bHurt,bFaint,bSwap,bPower,bThrow,get bOn(){return!!BT}}}
+ return{render,toScreen,dispose,groundAt,bStart,bEnd,bAttack,bHurt,bFaint,bSwap,bPower,bThrow,get bOn(){return!!BT},rigParts}}
 
 /* ================= OVERLAYS ================= */
 const ov=$('ov'),ovb=$('ovb');
@@ -1485,7 +1562,7 @@ if('serviceWorker' in navigator&&/^(https:|http:\/\/(localhost|127\.0\.0\.1))/.t
 // Pause walking when the app goes to the background
 document.addEventListener('visibilitychange',()=>{if(document.hidden){R.keys.clear();R.tx=null}});
 
-window.BH={R,cam,STYLE,get S(){return S},get B(){return B},enterZone,startWild,openPick4,choose};
+window.BH={get G3(){return G3},R,cam,STYLE,get S(){return S},get B(){return B},enterZone,startWild,openPick4,choose};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
 </script>
