@@ -136,6 +136,10 @@ button:disabled{box-shadow:0 3px 0 #0b1418;border-color:#22343a}
 #banner .blv{font:600 15px var(--ttl);color:#fff}
 @media (prefers-reduced-motion:reduce){#banner.in,#banner.out{animation:none}}
 
+#battle.b3 .spr{visibility:hidden}
+#battle.b3 #arena,#battle.b3 #bottom{position:relative;z-index:1}
+#battle.b3 #bottom{box-shadow:0 -4px 0 rgba(0,0,0,.25)}
+#battle.b3 .plate{box-shadow:0 4px 0 rgba(0,0,0,.25)}
 /* 3D world overlays */
 #cv3{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
 #tags3,#wipe3,#flash3{position:absolute;inset:0;pointer-events:none;overflow:hidden}
@@ -792,10 +796,10 @@ function make3D(THREE,mergeGeometries){
  const camera=new THREE.PerspectiveCamera(45,1,.5,260);
  let sw=1,sh=1,camDist=40;
  const U=1/20,X=x=>(x-240)*U,Zf=y=>y*U,C=h=>new THREE.Color(h);
- function resize(){const r=stage.getBoundingClientRect();sw=r.width||1;sh=r.height||1;renderer.setSize(sw,sh,false);camera.aspect=sw/sh;camera.fov=camera.aspect<1?50:38;camera.updateProjectionMatrix();
+ function resize(){const r=(cv3.parentElement||stage).getBoundingClientRect();sw=r.width||1;sh=r.height||1;renderer.setSize(sw,sh,false);camera.aspect=sw/sh;camera.fov=camera.aspect<1?50:38;camera.updateProjectionMatrix();bcam.aspect=camera.aspect;bcam.fov=camera.aspect<1?46:34;bcam.updateProjectionMatrix();
   const t=Math.tan(THREE.MathUtils.degToRad(camera.fov/2)),vw=R.scene==='lobby'?STYLE3.lobbyWidth:STYLE3.viewWidth;camDist=clamp((vw/2)/(t*camera.aspect),20,72);
   if(scene?.fog){scene.fog.near=camDist-4;scene.fog.far=camDist+55}}
- new ResizeObserver(resize).observe(stage);
+ {const ro=new ResizeObserver(()=>resize());ro.observe(stage);ro.observe($('battle'))}
 
  /* ---------- helpers ---------- */
  const uTime={value:0};
@@ -881,11 +885,11 @@ function make3D(THREE,mergeGeometries){
   return out}
 
  /* ---------- weather ---------- */
- function makeWeather(L){const kind=L.fx,cols=L.fxCol.map(C),sys=[];
+ function makeWeather(L,ct=camT){const kind=L.fx,cols=L.fxCol.map(C),sys=[];
   const pts=(n,size,map,add,mode,colsX=cols)=>{const pos=new Float32Array(n*3),col=new Float32Array(n*3),vel=new Float32Array(n*3),base=new Float32Array(n*3),life=new Float32Array(n);
    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('color',new THREE.BufferAttribute(col,3));
    const mat=new THREE.PointsMaterial({size,map,vertexColors:true,transparent:true,depthWrite:false,blending:add?THREE.AdditiveBlending:THREE.NormalBlending,opacity:add?1:.95});
-   const o=new THREE.Points(geo,mat);o.frustumCulled=false;scene.add(o);const S2={o,pos,col,vel,base,life,n,mode,colsX};for(let i=0;i<n;i++)reset(S2,i,0,camT.z,true);sys.push(S2)};
+   const o=new THREE.Points(geo,mat);o.frustumCulled=false;scene.add(o);const S2={o,pos,col,vel,base,life,n,mode,colsX};for(let i=0;i<n;i++)reset(S2,i,ct.x,ct.z,true);sys.push(S2)};
   const N=clamp(Math.round(L.fxRate*34),60,420);
   switch(kind){
    case 'snow':pts(N,.32,dotTex,false,'fall');break;
@@ -908,11 +912,11 @@ function make3D(THREE,mergeGeometries){
    case 'wind':p[i*3]=cx-20-r()*10;p[i*3+1]=.5+r()*6;v[i*3]=9+r()*6;v[i*3+1]=(r()-.5)*.6;break;
    case 'cloud':p[i*3+1]=6+r()*6;v[i*3]=.4+r()*.4;break}
   s.base[i*3]=c.r;s.base[i*3+1]=c.g;s.base[i*3+2]=c.b}
- function stepWeather(sys,dt){for(const s of sys){const p=s.pos,v=s.vel;
+ function stepWeather(sys,dt,ct=camT){for(const s of sys){const p=s.pos,v=s.vel;
   for(let i=0;i<s.n;i++){s.life[i]+=dt;p[i*3]+=v[i*3]*dt+(s.mode==='fall'||s.mode==='petal'?Math.sin(R.t*1.3+i)*dt*.4:0);p[i*3+1]+=v[i*3+1]*dt;p[i*3+2]+=v[i*3+2]*dt;
-   let k=1;if(s.mode==='rise'||s.mode==='drift')k=.55+.45*Math.sin(R.t*9+i*7);if(s.mode==='spark'){k=s.life[i]>0&&s.life[i]<.35?1:0;if(s.life[i]>.5)reset(s,i,camT.x,camT.z,false)}
+   let k=1;if(s.mode==='rise'||s.mode==='drift')k=.55+.45*Math.sin(R.t*9+i*7);if(s.mode==='spark'){k=s.life[i]>0&&s.life[i]<.35?1:0;if(s.life[i]>.5)reset(s,i,ct.x,ct.z,false)}
    s.col[i*3]=s.base[i*3]*k;s.col[i*3+1]=s.base[i*3+1]*k;s.col[i*3+2]=s.base[i*3+2]*k;
-   const y=p[i*3+1];if(y<0||y>22||Math.abs(p[i*3+2]-camT.z)>40||p[i*3]>camT.x+24||(s.mode==='rise'&&s.life[i]>9)||(s.mode==='drift'&&s.life[i]>7))reset(s,i,camT.x,camT.z,false)}
+   const y=p[i*3+1];if(y<0||y>22||Math.abs(p[i*3+2]-ct.z)>40||p[i*3]>ct.x+24||(s.mode==='rise'&&s.life[i]>9)||(s.mode==='drift'&&s.life[i]>7))reset(s,i,ct.x,ct.z,false)}
   s.o.geometry.attributes.position.needsUpdate=true;s.o.geometry.attributes.color.needsUpdate=true}}
 
  /* ---------- scene state ---------- */
@@ -1018,7 +1022,7 @@ function make3D(THREE,mergeGeometries){
 
  /* ---------- every frame ---------- */
  let slowT=0,slowN=0;
- function render(dt){uTime.value=R.t;
+ function render(dt){if(BT){renderBattle(dt);return}uTime.value=R.t;
   const want=R.scene==='lobby'?'L'+S.unlocked+Object.keys(S.cleared).join():R.zone;if(want!==built||!scene)build();
   const zone=R.scene==='zone',t=R.t;
   // camera
@@ -1091,7 +1095,147 @@ function make3D(THREE,mergeGeometries){
 
  const ray=new THREE.Raycaster(),ndc=new THREE.Vector2(),gp=new THREE.Plane(new THREE.Vector3(0,1,0),0),hp=new THREE.Vector3();
  function groundAt(e){const r=cv3.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);ray.setFromCamera(ndc,camera);return ray.ray.intersectPlane(gp,hp)?[hp.x/U+240,hp.z/U]:null}
- return{render,toScreen,dispose,groundAt}}
+ /* ---------- 3D battles: the battle screen's rules stay the same, this only draws and animates ---------- */
+ let BT=null;
+ const bcam=new THREE.PerspectiveCamera(45,1,.3,220),flashMat=new THREE.MeshBasicMaterial({color:'#ffffff'});
+ const bctr=new THREE.Vector3(0,0,-14),BLOOK=new THREE.Vector3(0,0,-7),BCAM=new THREE.Vector3(0,4,2.2),FOE_DIST=14;
+ const easeBack=p=>{const c=1.7;return 1+(c+1)*Math.pow(p-1,3)+c*Math.pow(p-1,2)};
+ const tws=[];
+ function tw(ms,fn){if(RM)ms=Math.min(ms,60);return new Promise(res=>tws.push({t:0,d:Math.max(.001,ms/1000),fn,res}))}
+ function makeSide(sp,h0){const g=new THREE.Group(),inner=bloxieMesh(sp,1);g.add(inner);
+  const pad=new THREE.Mesh(new THREE.CylinderGeometry(1,1.08,.22,32),new THREE.MeshLambertMaterial({color:BT.padCol}));pad.receiveShadow=true;
+  const blob=blobMesh(1.3,1);BT.scene.add(g,pad,blob);
+  return{g,inner,pad,blob,off:new THREE.Vector3(),sq:0,scl:1,spin:0,sink:0,flash:0,h:h0,pos:new THREE.Vector3(0,0,-10),yaw:0,ph:Math.random()*6}}
+ function setSideMesh(X,sp){X.g.remove(X.inner);X.inner=bloxieMesh(sp,1);X.g.add(X.inner)}
+ // where each Bloxie stands: under its slot in the battle screen's layout, so plates, damage numbers and the catch ring line up
+ function slot(X,el){const r=el.getBoundingClientRect(),c=cv3.getBoundingClientRect();if(!r.width||!c.width)return;
+  const fx=r.left+r.width/2-c.left,fy=r.bottom-r.height*.1-c.top;ndc.set(fx/c.width*2-1,-(fy/c.height)*2+1);ray.setFromCamera(ndc,bcam);
+  if(!ray.ray.intersectPlane(gp,hp))return;
+  const fwd=v3.copy(BLOOK).sub(BCAM).normalize(),depth=hp.clone().sub(BCAM).dot(fwd);
+  X.pos.copy(hp);X.h=r.height*.86*(2*depth*Math.tan(THREE.MathUtils.degToRad(bcam.fov/2))/c.height)}
+ // particles: small additive glows that fly out, fall and fade
+ function burst(at,hex,n,speed,size,life=.6){for(let i=0;i<n;i++){const p=BT.parts.find(q=>q.t>=q.life);if(!p)return;
+  p.t=0;p.life=life*(.7+Math.random()*.6);p.s.material.color.set(hex);p.s.position.copy(at);p.size=size*(.6+Math.random()*.8);
+  const a=Math.random()*Math.PI*2,u=Math.random()*.9+.1;p.v.set(Math.cos(a)*speed*u,(Math.random()*.8+.4)*speed,Math.sin(a)*speed*u*.6)}}
+ function wave(at,hex,r){BT.wave.position.set(at.x,.06,at.z);BT.wave.material.color.set(hex);BT.waveT=0;BT.waveR=r}
+ const mid=X=>new THREE.Vector3(X.pos.x,X.h*.5,X.pos.z);
+
+ function bStart(kind,foeSp,mySp){bEnd(true);
+  const btEl=$('battle'),f=FLOORS[R.fl],th=f.th,L=th.light,night=L.clock<6||L.clock>=19;
+  btEl.insertBefore(cv3,btEl.firstChild);cv3.classList.remove('hidden');btEl.classList.add('b3');
+  const bs=new THREE.Scene(),skyC=C(th.sky).lerp(C(L.haze),.3);bs.background=skyC;bs.fog=new THREE.Fog(skyC,26,80);
+  BT={scene:bs,t:0,kind,shake:0,texs:[],padCol:shade(th.g2,.12),waveT:9,waveR:4};
+  const hemi=new THREE.HemisphereLight(C('#ffffff').lerp(C(L.grade),.45),C(shade(th.g,-.45)),night?.85:1.05);
+  const sun=new THREE.DirectionalLight(L.sun,night?1.6:2.5);sun.position.set(-9,16,4);sun.target.position.set(0,0,-9);sun.castShadow=true;
+  sun.shadow.mapSize.set(lowShadow?512:1024,lowShadow?512:1024);Object.assign(sun.shadow.camera,{left:-14,right:14,top:14,bottom:-14,near:1,far:60});sun.shadow.normalBias=.03;
+  bs.add(hemi,sun,sun.target);
+  // ground: the floor's checker tiles, with a soft worn circle under each fighter
+  const gt=canvasTex(256,256,g=>{for(let y=0;y<4;y++)for(let x=0;x<4;x++){g.fillStyle=(x+y)&1?th.g:th.g2;g.fillRect(x*64,y*64,64,64)}});
+  gt.wrapS=gt.wrapT=THREE.RepeatWrapping;gt.repeat.set(30,30);gt.anisotropy=renderer.capabilities.getMaxAnisotropy();BT.texs.push(gt);
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(120,120),new THREE.MeshLambertMaterial({map:gt}));ground.rotation.x=-Math.PI/2;ground.position.z=-30;ground.receiveShadow=true;bs.add(ground);
+  // scenery from the floor's theme: a back row behind the foe and a few pieces at the sides
+  const keep=scene;scene=bs;
+  const Bn=newBins(),rn=seeded(R.fl*31+7);
+  for(let i=0;i<22;i++)addProp(Bn,th.deco,-50+i*4.8+rn()*2,-34-rn()*14,U*(3+rn()*1.6),rn()*6,.5+rn()*.5);
+  for(let i=0;i<8;i++){const sd=i%2?1:-1;addProp(Bn,th.deco,sd*(8+rn()*7+i*.6),-8-i*2.2-rn()*3,U*(3.5+rn()*2),rn()*6,.3+rn()*.7)}
+  for(let i=0;i<16;i++)addClump(Bn,L.patch,{x:240+(rn()-.5)*30/U,y:(-11-rn()*16)/U,v:rn()});
+  const anim=flushBins(Bn,L.patch.c||L.sun);anim.crys.forEach(m=>m.material.emissive.set(th.deco==='crystal'?'#ff9ad5':'#6fc0ff'));BT.anim=anim;
+  BT.weather=makeWeather(L,bctr);
+  scene=keep;
+  BT.f=makeSide(foeSp,3);BT.p=makeSide(mySp,2.4);
+  if(kind==='boss'){const bc=TCOL[SP[foeSp].t[0]];BT.aura=new THREE.Sprite(addMat(bc,.35));bs.add(BT.aura);
+   BT.ring=new THREE.Mesh(new THREE.RingGeometry(.92,1,48),new THREE.MeshBasicMaterial({color:bc,transparent:true,opacity:.6,blending:THREE.AdditiveBlending,depthWrite:false}));BT.ring.rotation.x=-Math.PI/2;bs.add(BT.ring)}
+  BT.wave=new THREE.Mesh(new THREE.RingGeometry(.9,1,64),new THREE.MeshBasicMaterial({color:'#fff',transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));BT.wave.rotation.x=-Math.PI/2;bs.add(BT.wave);
+  BT.parts=[...Array(48)].map(()=>{const s=new THREE.Sprite(addMat('#fff',0));bs.add(s);return{s,t:9,life:1,v:new THREE.Vector3(),size:.3}});
+  BT.orb=new THREE.Sprite(addMat('#fff',0));BT.orbCore=new THREE.Sprite(addMat('#ffffff',0,starTex));bs.add(BT.orb,BT.orbCore);
+  BT.glow=new THREE.Sprite(addMat('#fff',0));bs.add(BT.glow);
+  BT.beam=new THREE.Sprite(addMat('#ffffff',0));bs.add(BT.beam);
+  resize();
+  // entrance: foe drops in, your Bloxie pops out of a beam
+  BT.f.off.y=6;BT.p.scl=0;
+  tw(480,p=>{BT.f.off.y=6*(1-p)*(1-p);if(p>=1){BT.f.sq=.25;BT.shake=kind==='boss'?.35:.12;burst(BT.f.pos.clone().setY(.2),'#ffffff',10,2.2,.5)}}).then(()=>tw(220,p=>BT.f.sq=.25*(1-p)));
+  bBeam(BT.p,500)}
+ function bBeam(X,ms){BT.beam.position.set(X.pos.x,X.h*.6,X.pos.z);
+  return tw(ms,p=>{BT.beam.material.opacity=Math.sin(p*Math.PI)*.9;BT.beam.scale.set(X.h*.9*(1-p*.5),X.h*2.4,1);X.scl=p<.35?0:easeBack((p-.35)/.65)})}
+ function bEnd(silent){if(!BT)return;
+  BT.scene.traverse(o=>{if(o.geometry&&!Object.values(geoCache).includes(o.geometry))o.geometry.dispose();if(o.material)[].concat(o.material).forEach(m=>{if(m!==VC&&m!==flashMat)m.dispose()})});
+  BT.texs.forEach(t=>t.dispose());tws.length=0;BT=null;
+  $('battle').classList.remove('b3');stage.insertBefore(cv3,tagBox);resize()}
+
+ async function bAttack(side,m){if(!BT)return;const A=BT[side],T=BT[side==='f'?'p':'f'],dir=T.pos.clone().sub(A.pos);dir.y=0;
+  if(!m.type){// a body slam: lean back, dash, bump
+   await tw(140,p=>{A.off.copy(dir).multiplyScalar(-.05*p);A.sq=.14*p});
+   await tw(150,p=>{A.off.copy(dir).multiplyScalar(-.05+.47*p*p);A.off.y=Math.sin(p*Math.PI)*A.h*.25;A.sq=-.12});
+   tw(240,p=>{A.off.copy(dir).multiplyScalar(.42*(1-p));A.off.y=0;A.sq=-.12*(1-p)});return}
+  const big=m.p>16,col=TCOL[m.type],a=mid(A),b=mid(T);
+  BT.glow.material.color.set(col);
+  await tw(big?560:320,p=>{BT.glow.position.copy(a).add(v3.set(0,A.h*.1,.3));const s=A.h*(.4+p*(big?1.3:.8));BT.glow.scale.set(s,s,1);BT.glow.material.opacity=.4+p*.5;
+   A.sq=Math.sin(p*Math.PI*(big?5:3))*.08;if(Math.random()<.35)burst(a.clone().add(v3.set((Math.random()-.5)*A.h,-A.h*.4,0)),col,1,1.2,.35*A.h/2.4,.5)});
+  if(big)BT.shake=.18;
+  BT.orb.material.color.set(col);
+  await tw(big?380:300,p=>{BT.glow.material.opacity=Math.max(0,.9-p*3);A.sq=0;
+   const q=a.clone().lerp(b,p);q.y+=Math.sin(p*Math.PI)*(big?2.2:1.4);BT.orb.position.copy(q);BT.orbCore.position.copy(q);
+   const s=big?2.2:1.5;BT.orb.scale.set(s,s,1);BT.orbCore.scale.set(s*.6,s*.6,1);BT.orb.material.opacity=1;BT.orbCore.material.opacity=1;BT.orbCore.material.rotation=p*8;
+   burst(q,col,big?2:1,.5,.45,.45)});
+  BT.orb.material.opacity=BT.orbCore.material.opacity=0;BT.glow.material.opacity=0}
+ function bHurt(side,tm,m){if(!BT)return;const T=BT[side],A=BT[side==='f'?'p':'f'],dir=T.pos.clone().sub(A.pos).setY(0).normalize(),col=m.type?TCOL[m.type]:'#ffffff',c=mid(T);
+  burst(c,col,tm>1?20:12,tm>1?4.5:3.2,.55*T.h/2.4);if(tm>1)burst(c,'#ffd23f',8,3.5,.4);
+  if(m.p>16||tm>1)wave(T.pos,col,T.h*1.6);
+  BT.shake=Math.max(BT.shake,tm>1?.38:m.p>16?.3:.16);
+  return tw(360,p=>{T.flash=(p<.18||(p>.36&&p<.54))?1:0;T.off.copy(dir).multiplyScalar(Math.sin(p*Math.PI)*.5*(tm>1?1.6:1));T.sq=-Math.sin(p*Math.PI)*.12})}
+ async function bFaint(side){if(!BT)return;const X=BT[side];
+  await tw(520,p=>{X.spin=p*p*5;X.scl=1-p*.85;X.sink=p*X.h*.3;X.sq=p*.3});
+  burst(X.pos.clone().setY(.4),'#d8dde6',14,2,.7,.8);X.g.visible=false}
+ async function bSwap(sp){if(!BT)return;const X=BT.p;setSideMesh(X,sp);Object.assign(X,{spin:0,sink:0,sq:0,flash:0});X.off.set(0,0,0);X.g.visible=true;await bBeam(X,440)}
+ async function bPower(){if(!BT)return;const F=BT.f,col=TCOL[SP[B.foe.m.sp].t[(B.phase-1)%SP[B.foe.m.sp].t.length]];
+  BT.glow.material.color.set(col);
+  await tw(760,p=>{F.scl=1+.2*Math.sin(p*Math.PI);BT.glow.position.copy(mid(F));const s=F.h*(1+p*2);BT.glow.scale.set(s,s,1);BT.glow.material.opacity=Math.sin(p*Math.PI)*.85;
+   if(p>.45&&!F._pw){F._pw=1;wave(F.pos,col,F.h*2.4);BT.shake=.45;burst(mid(F),col,20,4.5,.6)}});
+  F._pw=0;if(BT.aura)BT.aura.material.color.set(col)}
+ async function bThrow(ok){if(!BT)return;const F=BT.f,P=BT.p,s=F.h*.22;
+  const cube=new THREE.Group(),core=new THREE.Mesh(new THREE.BoxGeometry(s,s,s),new THREE.MeshLambertMaterial({color:'#ffd23f'}));core.castShadow=true;
+  const band=new THREE.Mesh(new THREE.BoxGeometry(s*1.04,s*.18,s*1.04),new THREE.MeshLambertMaterial({color:'#10202a'}));
+  const btn=new THREE.Mesh(new THREE.BoxGeometry(s*.3,s*.3,s*.1),new THREE.MeshBasicMaterial({color:'#ffffff'}));btn.position.z=s*.55;
+  cube.add(core,band,btn);BT.scene.add(cube);BT.cube=cube;
+  const a=mid(P).add(v3.set(0,P.h*.4,0)),b=F.pos.clone().add(v3.set(0,F.h*.55,0)).lerp(BCAM,.06);
+  await tw(540,p=>{const q=a.clone().lerp(b,p);q.y+=Math.sin(p*Math.PI)*F.h*.9;cube.position.copy(q);cube.rotation.set(p*9,p*6,0)});
+  cube.rotation.set(0,0,0);burst(b,'#ffffff',14,3,.6);BT.beam.position.copy(mid(F));
+  await tw(300,p=>{F.scl=1-p;F.off.y=F.h*.3*p;F.flash=1;BT.beam.material.opacity=Math.sin(p*Math.PI)*.8;BT.beam.scale.set(F.h*(1-p),F.h*1.6,1)});
+  F.g.visible=false;F.flash=0;F.off.y=0;
+  const y0=b.y,y1=s/2;await tw(380,p=>{const bo=Math.abs(Math.sin(p*Math.PI*1.6))*(1-p)*.8;cube.position.y=y1+(y0-y1)*(p<.5?1-p*2:0)+bo*(p<.5?0:1)});cube.position.y=y1;
+  for(let i=0;i<(ok?3:2);i++){await tw(400,p=>{cube.rotation.z=Math.sin(p*Math.PI*2)*.5;cube.position.x=b.x-Math.sin(p*Math.PI*2)*s*.25});await sleep(RM?20:180)}
+  if(ok){core.material.color.set('#4fd26b');btn.material.color.set('#ffd23f');buzz([30,50,30]);burst(cube.position.clone().setY(s),'#ffd23f',18,3.6,.6,.9);
+   await tw(420,p=>{cube.scale.setScalar(1+Math.sin(p*Math.PI)*.25)})}
+  else{burst(cube.position,'#ffffff',18,4,.7);BT.scene.remove(cube);BT.cube=null;F.g.visible=true;await tw(320,p=>{F.scl=easeBack(p);F.sq=.15*(1-p)})}}
+
+ function renderBattle(dt){const t=(BT.t+=dt),btEl=$('battle');
+  for(let i=tws.length-1;i>=0;i--){const w=tws[i];w.t+=dt;const p=Math.min(1,w.t/w.d);w.fn(p);if(p>=1){tws.splice(i,1);w.res()}}
+  // tilt the camera so the foe's slot on screen lands about FOE_DIST away: same framing on any screen shape
+  {const r=$('eS').getBoundingClientRect(),c=cv3.getBoundingClientRect();if(r.width&&c.height){const yN=-((r.bottom-r.height*.1-c.top)/c.height)*2+1,
+    a=Math.atan(yN*Math.tan(THREE.MathUtils.degToRad(bcam.fov/2))),pitch=Math.atan(BCAM.y/FOE_DIST)+a;
+    BLOOK.set(BCAM.x,BCAM.y-Math.sin(pitch)*10,BCAM.z-Math.cos(pitch)*10)}}
+  bcam.position.copy(BCAM);bcam.lookAt(BLOOK);bcam.updateMatrixWorld();
+  slot(BT.f,$('eS'));slot(BT.p,$('pS'));
+  const yawCam=X=>Math.atan2(BCAM.x-X.pos.x,BCAM.z-X.pos.z),yawTo=(X,Y)=>Math.atan2(Y.pos.x-X.pos.x,Y.pos.z-X.pos.z);
+  BT.f.yaw=yawCam(BT.f)+angTo(yawCam(BT.f),yawTo(BT.f,BT.p))*.35;BT.p.yaw=yawCam(BT.p)+angTo(yawCam(BT.p),yawTo(BT.p,BT.f))*.55;
+  for(const X of [BT.f,BT.p]){const h=X.h,bob=Math.sin(t*(X===BT.f&&BT.kind==='boss'?1.6:2.6)+X.ph),idle=tws.length?0:1;
+   const sy=1-X.sq+bob*.025*idle,sx=1+X.sq*.6-bob*.015*idle;
+   X.g.position.set(X.pos.x+X.off.x,X.off.y+Math.max(0,bob)*h*.03*idle-X.sink+h*.06,X.pos.z+X.off.z);
+   X.g.scale.set(h*X.scl*sx,h*X.scl*sy,h*X.scl*sx);X.g.rotation.y=X.yaw+X.spin;
+   X.inner.children[0].material=X.flash?flashMat:VC;
+   X.pad.position.set(X.pos.x,h*.06-.11,X.pos.z);X.pad.scale.set(h*.62,1,h*.5);
+   X.blob.position.set(X.pos.x+X.off.x,h*.06+.02,X.pos.z+X.off.z);const bsz=X.g.visible?Math.max(.2,1-X.off.y/(h*1.5))*X.scl:0;X.blob.scale.set(h*.8*bsz,h*.55*bsz,1)}
+  if(BT.aura){const F=BT.f,pu=Math.sin(t*2.4);BT.aura.position.set(F.pos.x,F.h*.55,F.pos.z-.3);BT.aura.scale.setScalar(F.h*(2+pu*.1));BT.aura.material.opacity=F.g.visible?.28+.1*pu:0;
+   BT.ring.position.set(F.pos.x,F.h*.06+.02,F.pos.z);BT.ring.scale.setScalar(F.h*(.72+pu*.04));BT.ring.material.opacity=.45+.25*pu}
+  if(BT.waveT<1){BT.waveT+=dt/.7;const p=Math.min(1,BT.waveT);BT.wave.scale.setScalar(.3+p*BT.waveR);BT.wave.material.opacity=1-p}else BT.wave.material.opacity=0;
+  for(const p of BT.parts){if(p.t>=p.life){p.s.material.opacity=0;continue}p.t+=dt;p.v.y-=4.5*dt;p.s.position.addScaledVector(p.v,dt);const k=p.t/p.life;p.s.material.opacity=Math.max(0,1-k);const sz=p.size*(1-k*.5);p.s.scale.set(sz,sz,1)}
+  BT.anim.crys.forEach((m,i)=>m.material.emissiveIntensity=.12+.25*Math.pow(Math.max(0,Math.sin(t*1.3+i*1.6)),4));
+  BT.anim.glow.forEach((m,i)=>{const q=.75+.35*Math.sin(t*2+i*2.1);m.material.color.setRGB(q,q,q)});
+  uTime.value+=dt;stepWeather(BT.weather,dt,bctr);
+  BT.shake*=Math.exp(-6*dt);const sh=BT.shake,sw2=Math.sin(t*.35)*.25;
+  bcam.position.set(BCAM.x+sw2+(Math.random()-.5)*sh,BCAM.y+(Math.random()-.5)*sh,BCAM.z);bcam.lookAt(BLOOK.x+sw2*.3,BLOOK.y,BLOOK.z);
+  renderer.render(BT.scene,bcam)}
+ return{render,toScreen,dispose,groundAt,bStart,bEnd,bAttack,bHurt,bFaint,bSwap,bPower,bThrow,get bOn(){return!!BT}}}
 
 /* ================= OVERLAYS ================= */
 const ov=$('ov'),ovb=$('ovb');
@@ -1181,7 +1325,7 @@ const newBoss=f=>({uid:0,sp:f.boss,lvl:bossLvl(f),xp:0,stars:0,boss:1});
 let B=null;
 const bt=$('battle');
 const HP_SCALE=1.5; // battles last a few hits, so there is time to weaken and catch
-const unit=m=>{const b=SP[m.sp].b;const hp=Math.round(stat(b[0],m.lvl,m.stars)*HP_SCALE)*(m.boss?BOSS_HP:1);return{m,max:hp,hp,atk:stat(b[1],m.lvl,m.stars),def:stat(b[2],m.lvl,m.stars),spd:stat(b[3],m.lvl,m.stars),cd:0,fought:false}};
+const unit=m=>{const b=SP[m.sp].b;const hp=Math.round(stat(b[0],m.lvl,m.stars)*HP_SCALE*(m.boss?BOSS_HP:1));return{m,max:hp,hp,atk:stat(b[1],m.lvl,m.stars),def:stat(b[2],m.lvl,m.stars),spd:stat(b[3],m.lvl,m.stars),cd:0,fought:false}};
 // A dual-type boss switches which of its types it attacks with each phase.
 const mvType=u=>{const t=SP[u.m.sp].t;return B&&u===B.foe&&B.kind==='boss'?t[(B.phase-1)%t.length]:t[0]};
 const mv={normal:u=>({name:SP[u.m.sp].n,p:10,type:null}),special:u=>({name:SP[u.m.sp].s,p:16,type:mvType(u)}),sig:u=>({name:SP[u.m.sp].sig,p:24,type:mvType(u)})};
@@ -1192,7 +1336,7 @@ function startWild(w){R.mode='battle';R.tx=null;startBattle('wild',{uid:0,sp:w.s
 function startBattle(kind,foe,party,wild){R.mode='battle';
  B={kind,wild,foe:unit(foe),party:party.map(unit),act:0,bt:0,busy:true,phase:1,phases:kind==='boss'?FLOORS[R.fl].phases:1};B.party[0].fought=true;
  bt.className='scr';{const th=FLOORS[R.fl].th;bt.style.background=`linear-gradient(${th.sky} 0 38%,${th.g} 38% 100%)`}$('eW').classList.toggle('boss',kind==='boss');$('warn').classList.add('hidden');
- drawSpr($('eS'),foe.sp);drawSpr($('pS'),B.party[0].m.sp);resetAnim();render();
+ drawSpr($('eS'),foe.sp);drawSpr($('pS'),B.party[0].m.sp);resetAnim();G3?.bStart(kind,foe.sp,B.party[0].m.sp);render();
  log(kind==='boss'?`<b>${SP[foe.sp].name}</b> blocks the way! Boss Lv ${foe.lvl}.`:`A wild <b>${SP[foe.sp].name}</b> Lv ${foe.lvl} appeared! Go, ${SP[B.party[0].m.sp].name}!`);
  setTimeout(()=>{B.busy=false;render()},500)}
 function render(){const f=B.foe,me=B.party[B.act];
@@ -1216,9 +1360,9 @@ async function hit(a,d,m){
  const foeAtk=a===B.foe,el=foeAtk?$('eS'):$('pS'),tg=foeAtk?$('pS'):$('eS'),wrap=foeAtk?$('pW'):$('eW');
  if(foeAtk)buzz(tm>1||m.p>16?70:25);
  log(`${nm(a)} used <b>${m.name}</b>!`);
- await anim(el,[{transform:'none'},{transform:`translate(${foeAtk?-34:34}px,${foeAtk?24:-24}px)`},{transform:'none'}],{duration:260});
+ if(G3?.bOn)await G3.bAttack(foeAtk?'f':'p',m);else await anim(el,[{transform:'none'},{transform:`translate(${foeAtk?-34:34}px,${foeAtk?24:-24}px)`},{transform:'none'}],{duration:260});
  d.hp=Math.max(0,d.hp-dmg);
- anim(tg,[{filter:'brightness(4)'},{filter:'none'},{filter:'brightness(4)'},{filter:'none'}],{duration:300});
+ if(G3?.bOn)G3.bHurt(foeAtk?'p':'f',tm,m);else anim(tg,[{filter:'brightness(4)'},{filter:'none'},{filter:'brightness(4)'},{filter:'none'}],{duration:300});
  float(wrap,'-'+dmg);if(tm>1)float(wrap,'Super effective!','eff');if(tm<1)float(wrap,'Not very effective','weak');
  render();await sleep(560)}
 
@@ -1239,14 +1383,14 @@ async function choose(a){if(!B||B.busy)return;const me=B.party[B.act],f=B.foe;B.
 
 async function endTurn(){const f=B.foe;let me=B.party[B.act];
  me.cd=Math.max(0,me.cd-1);f.cd=Math.max(0,f.cd-1);
- if(f.hp<=0){log(`${nm(f)} fainted!`);await anim($('eS'),[{transform:'none',opacity:1},{transform:'translateY(40px) scale(.5)',opacity:0}],{duration:450,fill:'forwards'});return win()}
+ if(f.hp<=0){log(`${nm(f)} fainted!`);if(G3?.bOn)await G3.bFaint('f');else await anim($('eS'),[{transform:'none',opacity:1},{transform:'translateY(40px) scale(.5)',opacity:0}],{duration:450,fill:'forwards'});return win()}
  if(B.phase<B.phases&&f.hp/f.max<=(B.phases===3?[2/3,1/3]:[.5])[B.phase-1]){
   B.phase++;f.atk=Math.round(f.atk*1.2);f.spd=Math.round(f.spd*1.1);B.bt=B.bt-B.bt%3+2;
   const ty=mvType(f);
   log(`<b>${SP[f.m.sp].name}</b> enters phase ${B.phase}! Its attack rises${SP[f.m.sp].t.length>1?` and it now fights with ${ty} moves`:''}.`);
-  await anim($('eS'),[{transform:'none',filter:'none'},{transform:'scale(1.2)',filter:'brightness(3)'},{transform:'none',filter:'none'}],{duration:700});
+  if(G3?.bOn)await G3.bPower();else await anim($('eS'),[{transform:'none',filter:'none'},{transform:'scale(1.2)',filter:'brightness(3)'},{transform:'none',filter:'none'}],{duration:700});
   render();await sleep(900)}
- if(me.hp<=0){log(`${SP[me.m.sp].name} fainted!`);await anim($('pS'),[{transform:'none',opacity:1},{transform:'translateY(40px) scale(.5)',opacity:0}],{duration:450,fill:'forwards'});
+ if(me.hp<=0){log(`${SP[me.m.sp].name} fainted!`);if(G3?.bOn)await G3.bFaint('p');else await anim($('pS'),[{transform:'none',opacity:1},{transform:'translateY(40px) scale(.5)',opacity:0}],{duration:450,fill:'forwards'});
   if(!B.party.some(u=>u.hp>0))return lose();
   const i=await pickSwap(true);await doSwap(i)}
  if(B.kind==='boss'&&(B.bt+1)%3===0){const s=mv.sig(f);$('warn').textContent=`${SP[f.m.sp].name} is charging ${s.name} (${s.type})! It hits next turn.`;$('warn').classList.remove('hidden')}
@@ -1259,7 +1403,7 @@ function pickSwap(forced){return new Promise(res=>{const me=B.act;
  ovb.querySelectorAll('[data-w]').forEach(c=>c.onclick=c.onkeydown=e=>{if(e.key&&e.key!=='Enter')return;hideOv();res(+c.dataset.w)});
  if(!forced)$('nv').onclick=()=>{hideOv();res(null)}})}
 async function doSwap(i){B.act=i;const u=B.party[i];u.fought=true;resetAnim();drawSpr($('pS'),u.m.sp);render();log(`Go, <b>${SP[u.m.sp].name}</b>!`);
- await anim($('pS'),[{transform:'scale(.3)',opacity:0},{transform:'none',opacity:1}],{duration:300});await sleep(300)}
+ if(G3?.bOn)await G3.bSwap(u.m.sp);else await anim($('pS'),[{transform:'scale(.3)',opacity:0},{transform:'none',opacity:1}],{duration:300});await sleep(300)}
 
 function catchRing(){return new Promise(res=>{const rc=$('ring'),x=rc.getContext('2d'),f=B.foe,zone=catchZone(f.hp,f.max)*.82,MIN=.2;
  rc.classList.remove('hidden');log('Tap when the yellow ring is in the <b>green zone</b>! Smallest = perfect.');
@@ -1278,7 +1422,7 @@ function catchRing(){return new Promise(res=>{const rc=$('ring'),x=rc.getContext
   if(!ok)log(`${nm(f)} broke free!`);res(ok?'caught':'fail')};
  const key=e=>{if(e.key===' '||e.key==='Enter')tap(e)};
  setTimeout(()=>{bt.addEventListener('pointerdown',tap,true);addEventListener('keydown',key)},150)})}
-async function throwCube(ok){const c=document.createElement('div');c.className='cube';const a=$('arena').getBoundingClientRect(),e=$('eS').getBoundingClientRect(),p=$('pS').getBoundingClientRect();
+async function throwCube(ok){if(G3?.bOn)return G3.bThrow(ok);const c=document.createElement('div');c.className='cube';const a=$('arena').getBoundingClientRect(),e=$('eS').getBoundingClientRect(),p=$('pS').getBoundingClientRect();
  const sx=p.left-a.left+p.width/2,sy=p.top-a.top,ex=e.left-a.left+e.width/2-13,ey=e.top-a.top+e.height/2-13;
  c.style.left=ex+'px';c.style.top=ey+'px';$('arena').appendChild(c);
  await anim(c,[{transform:`translate(${sx-ex}px,${sy-ey}px) rotate(0)`},{transform:`translate(${(sx-ex)/2}px,${(sy-ey)/2-120}px) rotate(300deg)`},{transform:'none'}],{duration:520,easing:'ease-out'});
@@ -1309,7 +1453,7 @@ async function win(){const lvl=B.foe.m.lvl,boss=B.kind==='boss',xp=boss?50*lvl:1
 async function lose(){await msg(`<h1>Out of Bloxies</h1><p>All your Bloxies fainted. You're back at the floor start with all your XP and catches. Train a little more, or pick a better type match.</p>`,'Back to the floor');
  endBattle(false);R.x=240;R.y=640;R.tx=null}
 
-function endBattle(removeWild){bt.classList.add('hidden');if(B.wild&&removeWild){R.wilds.splice(R.wilds.indexOf(B.wild),1);spawnWild()}
+function endBattle(removeWild){bt.classList.add('hidden');G3?.bEnd();if(B.wild&&removeWild){R.wilds.splice(R.wilds.indexOf(B.wild),1);spawnWild()}
  B=null;R.mode='world';R.cool=1.6;$('ring').classList.add('hidden')}
 
 function evolveAnim(from,to){return new Promise(res=>{
